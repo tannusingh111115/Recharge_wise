@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, Trash2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,25 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const [exportJson, setExportJson] = useState("");
+  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean> | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      apiFetch<Record<string, boolean>>("/notifications/preferences/")
+        .then(setNotifPrefs)
+        .catch(() => {});
+    }
+  }, [user]);
+
+  const toggleNotifPref = async (key: string) => {
+    if (!notifPrefs) return;
+    const updated = { ...notifPrefs, [key]: !notifPrefs[key] };
+    setNotifPrefs(updated);
+    await apiFetch("/notifications/preferences/", {
+      method: "PUT",
+      body: JSON.stringify(updated),
+    });
+  };
 
   const handleExport = async () => {
     const data = await apiFetch("/auth/export-data/");
@@ -46,6 +65,31 @@ export function SettingsPage() {
           ))}
         </div>
       </div>
+
+      {user && notifPrefs && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
+          <h2 className="font-semibold">Notification Preferences</h2>
+          <div className="grid sm:grid-cols-2 gap-3 text-sm">
+            {[
+              ["in_app_enabled", "In-app notifications"],
+              ["email_enabled", "Email notifications"],
+              ["price_change_alerts", "Saved plan price changes"],
+              ["benefit_change_alerts", "Plan benefit changes"],
+              ["renewal_alerts", "Subscription renewal reminders"],
+              ["expiry_alerts", "Recharge expiry reminders"],
+            ].map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(notifPrefs[key])}
+                  onChange={() => toggleNotifPref(key)}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {user && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">

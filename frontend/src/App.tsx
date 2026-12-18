@@ -9,6 +9,7 @@ import {
   LoginPage,
   RegisterPage,
   ResetPasswordPage,
+  VerifyEmailPage,
 } from "./pages/AuthPages";
 import { BundleOptimiserPage } from "./pages/BundleOptimiserPage";
 import { ComparePage } from "./pages/ComparePage";
@@ -39,6 +40,7 @@ export default function App() {
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/plans" element={<PlansExplorerPage />} />
               <Route path="/plans/:id" element={<PlanDetailPage />} />

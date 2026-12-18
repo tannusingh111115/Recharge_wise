@@ -214,9 +214,16 @@ def score_single_plan(
     prefs_override: Optional[dict] = None,
     cheapest_monthly_cost: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """Score a single TelecomPlan for a user or guest preferences dict."""
+    """Score a single TelecomPlan for a user or guest preferences dict.
+    When both `user` (authenticated) and `prefs_override` are provided,
+    the user's subscription inventory and circle are preserved while
+    `prefs_override` fields (e.g. live priority sliders) override stored preferences.
+    """
+    class _MergedObj:
+        pass
+
     if user and user.is_authenticated:
-        prefs = user.preferences
+        base_prefs = user.preferences
         profile = user.profile
         owned_subs = UserSubscription.objects.select_related(
             "subscription_tier", "subscription_tier__subscription"
@@ -226,12 +233,42 @@ def score_single_plan(
             for us in owned_subs
             if us.subscription_tier
         }
+        if prefs_override:
+            prefs = _MergedObj()
+            for field in (
+                "connection_type",
+                "current_operator_id",
+                "allow_operator_switch",
+                "max_recharge_amount",
+                "monthly_telecom_budget",
+                "monthly_subscription_budget",
+                "combined_monthly_budget",
+                "preferred_validity_days",
+                "monthly_data_gb",
+                "daily_data_gb",
+                "calling_requirement",
+                "requires_5g",
+                "preferred_ott_services",
+                "preferred_music_services",
+                "preferred_ai_services",
+                "preferred_design_services",
+                "preferred_productivity_services",
+                "preferred_cloud_services",
+                "priority_weights",
+                "flexible_constraints",
+            ):
+                setattr(
+                    prefs,
+                    field,
+                    prefs_override[field]
+                    if field in prefs_override
+                    else getattr(base_prefs, field),
+                )
+        else:
+            prefs = base_prefs
     else:
         # Guest mode lightweight object
-        class _GuestObj:
-            pass
-
-        prefs = _GuestObj()
+        prefs = _MergedObj()
         p = prefs_override or {}
         prefs.connection_type = p.get("connection_type", "prepaid")
         prefs.current_operator_id = p.get("current_operator_id")
@@ -255,7 +292,7 @@ def score_single_plan(
         prefs.flexible_constraints = p.get(
             "flexible_constraints", {"budget": True, "validity": True, "data": True}
         )
-        profile = _GuestObj()
+        profile = _MergedObj()
         profile.telecom_circle = None
         owned_map = {}
 

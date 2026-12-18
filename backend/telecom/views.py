@@ -164,6 +164,18 @@ class SavedPlanViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
+    @action(detail=False, methods=["post"], url_path="toggle")
+    def toggle(self, request):
+        plan_id = request.data.get("plan")
+        existing = SavedPlan.objects.filter(user=request.user, plan_id=plan_id).first()
+        if existing:
+            existing.delete()
+            return Response({"saved": False})
+        obj = SavedPlan.objects.create(
+            user=request.user, plan_id=plan_id, notes=request.data.get("notes", "")
+        )
+        return Response({"saved": True, "item": SavedPlanSerializer(obj).data}, status=status.HTTP_201_CREATED)
+
 
 class RecentlyViewedListView(generics.ListAPIView):
     serializer_class = RecentlyViewedPlanSerializer

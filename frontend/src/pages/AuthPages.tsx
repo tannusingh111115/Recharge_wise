@@ -268,3 +268,39 @@ export function ResetPasswordPage() {
     </div>
   );
 }
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const [statusMsg, setStatusMsg] = useState("Verifying your email...");
+  const [isError, setIsError] = useState(false);
+
+  React.useEffect(() => {
+    const token = params.get("token");
+    if (!token) {
+      setIsError(true);
+      setStatusMsg("Missing verification token.");
+      return;
+    }
+    apiFetch<{ detail: string }>("/auth/verify-email/", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    })
+      .then((res) => setStatusMsg(res.detail))
+      .catch((e: any) => {
+        setIsError(true);
+        setStatusMsg(e.message || "Verification failed.");
+      });
+  }, [params]);
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-12">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 text-center">
+        <h1 className="text-xl font-bold">Email Verification</h1>
+        <p className={`text-sm ${isError ? "text-red-600" : "text-emerald-600"}`}>{statusMsg}</p>
+        <Link to="/dashboard" className="inline-block px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">
+          Go to Dashboard
+        </Link>
+      </div>
+    </div>
+  );
+}

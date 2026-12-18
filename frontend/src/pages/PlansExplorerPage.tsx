@@ -72,12 +72,14 @@ export function PlansExplorerPage() {
       navigate("/login");
       return;
     }
-    if (savedIds.has(id)) return;
-    await apiFetch("/telecom/saved-plans/", {
+    const res = await apiFetch<{ saved: boolean }>("/telecom/saved-plans/toggle/", {
       method: "POST",
       body: JSON.stringify({ plan: id }),
     });
-    setSavedIds(new Set([...savedIds, id]));
+    const next = new Set(savedIds);
+    if (res.saved) next.add(id);
+    else next.delete(id);
+    setSavedIds(next);
   };
 
   return (

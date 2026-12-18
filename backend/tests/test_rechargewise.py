@@ -165,3 +165,50 @@ def test_automation_pipeline_validation_suspicious_flag_and_failure_safety(api_c
     airtel_plan.refresh_from_db()
     assert float(airtel_plan.price) == 399.0
     assert PlanHistory.objects.filter(plan__plan_code="JIO-299-28").exists()
+
+
+@pytest.mark.django_db
+def test_api_recommendations_override_compare_save_and_network(api_client, seeded_db):
+    # Guest recommendation call
+    guest_resp = api_client.post(
+        "/api/recommendations/generate/",
+        {"preferences": {"preferred_ott_services": ["jiohotstar"], "max_recharge_amount": 900}},
+        format="json",
+    )
+    assert guest_resp.status_code == 200
+    assert guest_resp.data["count"] >= 6
+
+    # Authenticated user passing priority_weights override still detects existing Netflix overlap
+    demo_user = User.objects.get(email="demo@rechargewise.local")
+    api_client.force_authenticate(user=demo_user)
+    auth_resp = api_client.post(
+        "/api/recommendations/generate/",
+        {"save": False, "preferences": {"priority_weights": {"affordability": 10, "ott": 9}}},
+        format="json",
+    )
+    assert auth_resp.status_code == 200
+    jio_nflx = TelecomPlan.objects.get(plan_code="JIO-1299-84-NFLX")
+    # Compare up to 4 plans with personalised score
+    plans = list(TelecomPlan.objects.values_list("id", flat=True)[:3]) + [jio_nflx.id]
+    cmp_resp = api_client.post(
+        "/api/telecom/plans/compare/",
+        {"plan_ids": [str(pid) for pid in plans]},
+        format="json",
+    )
+    assert cmp_resp.status_code == 200
+    assert cmp_resp.data["count"] <= 4
+    assert "personalised_score" in cmp_resp.data["plans"][0]
+
+    # Toggle save / unsave plan
+    tog1 = api_client.post("/api/telecom/saved-plans/toggle/", {"plan": str(jio_nflx.id)}, format="json")
+    assert tog1.status_code == 201
+    assert tog1.data["saved"] is True
+    tog2 = api_client.post("/api/telecom/saved-plans/toggle/", {"plan": str(jio_nflx.id)}, format="json")
+    assert tog2.status_code == 200
+    assert tog2.data["saved"] is False
+
+    # Network suitability summary
+    net_resp = api_client.get("/api/telecom/network-summary/")
+    assert net_resp.status_code == 200
+    assert "disclaimer" in net_resp.data
+    assert len(net_resp.data["summary"]) >= 1

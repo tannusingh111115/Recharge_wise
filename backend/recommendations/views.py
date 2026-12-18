@@ -42,7 +42,7 @@ class GenerateRecommendationsView(APIView):
         persist = bool(request.user.is_authenticated and request.data.get("save", True))
 
         raw_results = generate_recommendations_for_user(
-            user=request.user if request.user.is_authenticated and not prefs_override else None,
+            user=request.user if request.user.is_authenticated else None,
             prefs_override=prefs_override,
         )
 
@@ -107,7 +107,7 @@ class BundleOptimiserView(APIView):
         period_days = max(28, min(365, period_days))
         prefs_override = request.data.get("preferences")
         result = optimize_bundle_vs_separate(
-            user=request.user if request.user.is_authenticated and not prefs_override else None,
+            user=request.user if request.user.is_authenticated else None,
             period_days=period_days,
             prefs_override=prefs_override,
         )

@@ -9,6 +9,7 @@ export function AdminDashboardPage() {
   const [sources, setSources] = useState<any[]>([]);
   const [verifications, setVerifications] = useState<any[]>([]);
   const [feedback, setFeedback] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
   const [csvText, setCsvText] = useState(
     "operator_slug,plan_code,name,price,validity_days,daily_data_gb,supports_5g\njio,JIO-299-28,Jio Value 1.5GB/day,299,28,1.5,true"
   );
@@ -22,6 +23,9 @@ export function AdminDashboardPage() {
       .catch(() => {});
     apiFetch<{ results: any[] }>("/notifications/feedback/")
       .then((r) => setFeedback(r.results || []))
+      .catch(() => {});
+    apiFetch<{ results: any[] }>("/auth/admin/users/")
+      .then((r) => setUsers(r.results || []))
       .catch(() => {});
   };
 
@@ -40,6 +44,22 @@ export function AdminDashboardPage() {
 
   const runSource = async (id: number) => {
     await apiFetch(`/automation/sources/${id}/run/`, { method: "POST" });
+    loadAll();
+  };
+
+  const toggleSourceEnabled = async (s: any) => {
+    await apiFetch(`/automation/sources/${s.id}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_enabled: !s.is_enabled }),
+    });
+    loadAll();
+  };
+
+  const toggleUserActive = async (u: any) => {
+    await apiFetch(`/auth/admin/users/${u.id}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_active: !u.is_active }),
+    });
     loadAll();
   };
 
@@ -122,12 +142,18 @@ export function AdminDashboardPage() {
                   <td className="py-3 pr-4 text-xs text-slate-500">
                     {s.last_run_at ? new Date(s.last_run_at).toLocaleString() : "Never"}
                   </td>
-                  <td className="py-3">
+                  <td className="py-3 flex gap-2">
                     <button
                       onClick={() => runSource(s.id)}
                       className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-brand-600 text-white text-xs font-semibold"
                     >
                       <Play className="h-3 w-3" /> Run Now
+                    </button>
+                    <button
+                      onClick={() => toggleSourceEnabled(s)}
+                      className="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium"
+                    >
+                      {s.is_enabled ? "Disable" : "Enable"}
                     </button>
                   </td>
                 </tr>
@@ -200,6 +226,42 @@ export function AdminDashboardPage() {
             ))}
           </div>
         )}
+      </div>
+
+      {/* User Management */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+        <h2 className="font-semibold">User Accounts ({users.length})</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="py-2 pr-4">Email</th>
+                <th className="py-2 pr-4">Role</th>
+                <th className="py-2 pr-4">Status</th>
+                <th className="py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td className="py-2.5 pr-4">{u.email}</td>
+                  <td className="py-2.5 pr-4 capitalize">{u.role}</td>
+                  <td className="py-2.5 pr-4">{u.is_active ? "Active" : "Disabled"}</td>
+                  <td className="py-2.5">
+                    {u.id !== user.id && (
+                      <button
+                        onClick={() => toggleUserActive(u)}
+                        className="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium"
+                      >
+                        {u.is_active ? "Disable" : "Enable"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
